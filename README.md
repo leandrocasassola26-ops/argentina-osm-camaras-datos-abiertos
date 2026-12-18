@@ -1,2 +1,6 @@
-# argentina-osm-camaras-datos-abiertos
-Inventario abierto de cámaras fijas en Argentina, derivado de OpenStreetMap (ODbL). Solo datos geográficos públicos.
+# Inventario abierto de radares fijos de Argentina
+Datos derivados de OpenStreetMap. **© OpenStreetMap contributors**, [atribución y licencia](https://www.openstreetmap.org/copyright). Base de datos bajo [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Extracto nacional: [Geofabrik](https://download.geofabrik.de/south-america/argentina.html).
+ 
+El archivo `osm-argentina.json` contiene puntos comunitarios de radares fijos, no oficiales ni verificados. Incluye identificador OSM, coordenadas, límite si es conocido y fecha del extracto. No contiene datos personales, ubicaciones de vehículos, credenciales ni software privado. La cobertura no es exhaustiva; no permite determinar carril, sentido o presencia de control móvil. Siempre respetar señalización.
+
+El proceso reproducible en este repositorio extrae únicamente nodos de cámara y miembros con rol de dispositivo. Los límites en conflicto se marcan como desconocidos. Se comprueba el checksum del extracto, tamaño y antigüedad de la base antes de publicar. Una tarea semanal de GitHub Actions actualiza el archivo; si falla se conserva el último inventario válido. El acceso al archivo es gratuito y no necesita autenticación.
