@@ -1,0 +1,52 @@
+name: Actualizar cámaras de Argentina cada semana
+on:
+  schedule:
+    - cron: '21 6 * * 2'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/refresh.yml'
+permissions:
+  contents: write
+concurrency:
+  group: argentina-osm-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar extractor y descargar datos públicos
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          curl -fSL --max-time 300 https://download.geofabrik.de/south-america/argentina-latest.osm.pbf -o /tmp/argentina-latest.osm.pbf
+          curl -fsSL --max-time 30 https://download.geofabrik.de/south-america/argentina-latest.osm.pbf.md5 -o /tmp/argentina-latest.osm.pbf.md5
+          (cd /tmp && md5sum -c argentina-latest.osm.pbf.md5)
+          STAMP=$(osmium fileinfo -g header.option.osmosis_replication_timestamp /tmp/argentina-latest.osm.pbf)
+          test -n "$STAMP"
+          osmium tags-filter /tmp/argentina-latest.osm.pbf n/highway=speed_camera n/enforcement=maxspeed r/enforcement=maxspeed -o /tmp/cameras.osm
+          python3 extract.py /tmp/cameras.osm /tmp/new.json --date "$STAMP"
+      - name: Validar y conservar última base conocida
+        run: |
+          python3 - <<'PY'
+          import json,datetime,pathlib
+          old=json.load(open('osm-argentina.json'))
+          new=json.load(open('/tmp/new.json'))
+          ts=lambda x: datetime.datetime.fromisoformat(x.replace('Z','+00:00'))
+          assert ts(new['sourceUpdated'])>=ts(old['sourceUpdated'])
+          assert new['license']=='ODbL 1.0'
+          rows=new['rows']
+          assert max(500,len(old['rows'])*.75)<=len(rows)<=10000
+          assert len({r['id'] for r in rows})==len(rows)
+          assert all(r['id'].startswith('OSM:n') and -56<=r['lat']<=-21 and -74<=r['lon']<=-53 for r in rows)
+          print('Inventario validado:',len(rows),'fecha',new['sourceUpdated'])
+          pathlib.Path('osm-argentina.json').write_text(json.dumps(new,ensure_ascii=False,separators=(',',':')))
+          PY
+          if git diff --quiet -- osm-argentina.json; then echo "Inventario sin cambios"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add osm-argentina.json
+          git commit -m 'Actualizar inventario nacional OSM'
+          git push
